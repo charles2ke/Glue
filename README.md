@@ -2,6 +2,9 @@
 
 A small, browser-based digital stamp collection.
 
+Live site: <https://charles2ke.github.io/glue/>. Pushes to `main` are deployed to
+GitHub Pages by `.github/workflows/pages.yml`.
+
 ## Run locally
 
 Run `npm start` (requires Python 3), then open <http://localhost:8000>.
