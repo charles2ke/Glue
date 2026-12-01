@@ -5,6 +5,8 @@ A small, browser-based digital stamp collection.
 Live site: <https://charles2ke.github.io/glue/>. Pushes to `main` are deployed to
 GitHub Pages by `.github/workflows/pages.yml`.
 
+![Postmark's My collection page, showing collection totals, search and grouping controls, and example stamps](docs/screenshots/collection.png)
+
 ## Run locally
 
 Run `npm start` (requires Python 3), then open <http://localhost:8000>.
@@ -23,3 +25,25 @@ No account, server-side storage, or installation of dependencies is required.
 - Use **Request physical** to prepare an email to a seller of your choice with
   your delivery details. Postmark does not sell stamps, process payments, or
   arrange shipping; confirm those details directly with the seller.
+
+## Screenshots
+
+### Adding a stamp
+
+<img src="docs/screenshots/add-stamp.png" width="584" alt="The Add a stamp dialog with a photo chosen and the name, country, estimated value, and year filled in">
+
+### Grouping by price
+
+![Example stamps grouped by price into Under $25 and $25 to $99.99](docs/screenshots/group-by-price.png)
+
+### Sharing a collection
+
+<img src="docs/screenshots/share.png" width="584" alt="The Share your collection dialog, with a privacy note and a Download collection button">
+
+### Requesting a physical stamp
+
+<img src="docs/screenshots/request-physical.png" width="584" alt="The Request a physical stamp dialog for Mount Fuji, with fields for the seller's email and delivery details">
+
+### On small screens
+
+<img src="docs/screenshots/mobile.png" width="300" alt="Postmark's My collection page on a 390-pixel-wide screen">
