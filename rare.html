@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f8f6f1">
+  <title>Rarest stamps — Postmark</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="rare.js" defer></script>
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <a class="brand" href="index.html" aria-label="Postmark home"><span class="brand-icon">✳</span><span>postmark<span class="brand-dot">.</span></span></a>
+      <div class="sidebar-label">YOUR SPACE</div>
+      <nav aria-label="Main navigation">
+        <a class="nav-link" href="index.html#collection"><span>▦</span> My collection</a>
+        <a class="nav-link active" href="rare.html" aria-current="page"><span>◈</span> Rarest stamps</a>
+      </nav>
+      <div class="sidebar-bottom">
+        <div class="sidebar-postcard"><span>✳</span><p>A little piece of<br>everywhere.</p><small>COLLECT THE WORLD</small></div>
+        <div class="profile"><div class="avatar">Y</div><div><strong>Your collection</strong><small>Stored on this device</small></div></div>
+      </div>
+    </aside>
+
+    <main>
+      <header class="topbar">
+        <div class="breadcrumb">Discover <span>/</span> <strong>Rarest stamps</strong></div>
+        <div class="top-actions"><a class="button button-outline" href="index.html#collection"><span>▦</span> My collection</a></div>
+      </header>
+
+      <div class="content">
+        <section class="intro rare-intro">
+          <div><div class="eyebrow"><span>◈</span> TREASURES OF THE WORLD</div><h1>The world’s<br><em>rarest stamps.</em></h1><p>Browse some of the scarcest stamps ever found, from one-of-a-kind<br class="desktop-break"> survivors to famous printing errors. Sorted from rarest first.</p></div>
+        </section>
+
+        <section class="collection" id="rare" aria-labelledby="rare-heading">
+          <div class="section-heading"><div><div class="eyebrow muted">AROUND THE GLOBE</div><h2 id="rare-heading">Rarest stamps <span>◈</span></h2><p>A reference gallery for browsing. These stamps are not part of your collection.</p></div></div>
+          <div class="toolbar"><label class="search"><span>⌕</span><span class="sr-only">Search rare stamps</span><input id="rare-search" type="search" placeholder="Search by name, country, year..."></label><div class="toolbar-right"><label class="sr-only" for="rare-region">Region</label><select id="rare-region"><option value="all">All regions</option><option value="Africa">Africa</option><option value="Americas">Americas</option><option value="Asia">Asia</option><option value="Europe">Europe</option><option value="Oceania">Oceania</option></select><label for="rare-sort">Sort by</label><select id="rare-sort"><option value="rarest">Rarest first</option><option value="oldest">Oldest first</option><option value="name">Name (A–Z)</option></select></div></div>
+          <div class="collection-caption"><span id="rare-results" role="status" aria-live="polite">RARE STAMPS</span><span>GLOBAL REFERENCE &nbsp; ✳</span></div>
+          <div id="rare-list"></div>
+          <div id="rare-empty" class="empty" hidden><span>◈</span><h3>No rare stamps found</h3><p>Try a different search or region.</p></div>
+          <p class="fine-print rare-note">Illustrations are decorative, not images of the actual stamps. Known copies and sale figures are approximate, based on widely reported public sources, and may differ between references.</p>
+        </section>
+        <footer><span>POSTMARK <b>✳</b></span><span>Made for the stories we collect along the way.</span><span>HAPPY COLLECTING ♡</span></footer>
+      </div>
+    </main>
+  </div>
+</body>
+</html>
