@@ -26,11 +26,24 @@ No account, server-side storage, or installation of dependencies is required.
   your delivery details. Postmark does not sell stamps, process payments, or
   arrange shipping; confirm those details directly with the seller.
 
+## Browsing the rarest stamps
+
+Open **Rarest stamps** from the sidebar (or **Browse the rarest stamps** on the
+home page) to explore a reference gallery of some of the world's rarest stamps,
+such as the British Guiana 1c Magenta and the Inverted Jenny. Search by name,
+country, or year, filter by region, and sort by rarity, age, or name. The gallery
+is for browsing only and is separate from your collection. Illustrations are
+decorative, and known-copy counts and sale figures are approximate.
+
 ## Screenshots
 
 ### Adding a stamp
 
 <img src="docs/screenshots/add-stamp.png" width="584" alt="The Add a stamp dialog with a photo chosen and the name, country, estimated value, and year filled in">
+
+### Rarest stamps
+
+![The Rarest stamps page, listing rare stamps from around the world sorted from rarest first](docs/screenshots/rare.png)
 
 ### Grouping by price
 
