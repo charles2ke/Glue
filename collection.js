@@ -1,5 +1,6 @@
 'use strict';
 
+(function () {
 const sampleDesigns = {
   japan: ['#d7e4dc', '#718f83', 'JAPAN · NIPPON', '☀', '80'],
   france: ['#e7d6cf', '#b57c6b', 'RÉPUBLIQUE FRANÇAISE', '✿', '20'],
@@ -32,3 +33,4 @@ const collection = { sampleDesigns, validStamp, validCollection, hasUniqueIds };
 
 if (typeof module !== 'undefined' && module.exports) module.exports = collection;
 if (typeof window !== 'undefined') window.PostmarkCollection = collection;
+})();

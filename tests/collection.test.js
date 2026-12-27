@@ -1,7 +1,10 @@
 'use strict';
 
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
 const test = require('node:test');
+const vm = require('node:vm');
 const { hasUniqueIds, validCollection, validStamp } = require('../collection.js');
 
 const sample = {
@@ -41,4 +44,41 @@ test('rejects invalid details and unsafe image data', () => {
 test('detects duplicate IDs in imported collections', () => {
   assert.equal(hasUniqueIds([sample, userStamp]), true);
   assert.equal(hasUniqueIds([sample, { ...sample }]), false);
+});
+
+test('classic scripts initialize and render the collection together', () => {
+  const elements = new Map();
+  function makeElement() {
+    return {
+      value: '',
+      children: [],
+      listeners: {},
+      append(...children) { this.children.push(...children); },
+      replaceChildren(...children) { this.children = children; },
+      setAttribute() {},
+      addEventListener(type, listener) { this.listeners[type] = listener; }
+    };
+  }
+  const document = {
+    getElementById(id) {
+      if (!elements.has(id)) elements.set(id, makeElement());
+      return elements.get(id);
+    },
+    createElement: makeElement,
+    querySelectorAll: () => []
+  };
+  const root = path.join(__dirname, '..');
+  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  const scripts = [...html.matchAll(/<script src="([^"]+)" defer><\/script>/g)].map(match => match[1]);
+  assert.deepEqual(scripts, ['collection.js', 'app.js']);
+  const context = vm.createContext({ window: {}, document, localStorage: { getItem: () => null } });
+  for (const script of scripts) {
+    vm.runInContext(fs.readFileSync(path.join(root, script), 'utf8'), context, { filename: script });
+  }
+  assert.equal(document.getElementById('stamp-count').textContent, 6);
+  assert.equal(document.getElementById('stamp-list').children[0].children.length, 6);
+  const search = document.getElementById('search');
+  search.value = 'Japan';
+  search.listeners.input();
+  assert.equal(document.getElementById('results-label').textContent, '1 STAMP FOUND');
 });
