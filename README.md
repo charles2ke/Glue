@@ -10,7 +10,21 @@ GitHub Pages by `.github/workflows/pages.yml`.
 ## Run locally
 
 Run `npm start` (requires Python 3), then open <http://localhost:8000>.
-No account, server-side storage, or installation of dependencies is required.
+Node.js 24 is needed to run the automated checks. No account, server-side
+storage, or installation of dependencies is required.
+
+## Architecture and deployment
+
+Postmark is a static site: `index.html`, `app.js`, and `collection.js` implement
+the collection, while `rare.html` and `rare.js` implement the reference gallery.
+Collection data and photos are stored in the browser's local storage; there is
+no application server, account system, or external service.
+
+The GitHub Pages workflow publishes the site when changes reach `main`. There
+are no environment-specific settings or secrets. Pull requests run
+`npm test` and `npm run check`; run the same commands locally before submitting
+a change. See [CONTRIBUTING.md](CONTRIBUTING.md) and
+[docs/production-readiness.md](docs/production-readiness.md).
 
 ## Using your collection
 

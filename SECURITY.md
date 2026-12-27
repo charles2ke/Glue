@@ -1,21 +1,19 @@
 # Security Policy
 
-## Supported Versions
+## Supported versions
 
-Use this section to tell people about which versions of your project are
-currently being supported with security updates.
+Postmark is a static site deployed from the current `main` branch. There are no
+versioned application releases; security fixes are made on `main` and deployed
+through GitHub Pages.
 
-| Version | Supported          |
-| ------- | ------------------ |
-| 5.1.x   | :white_check_mark: |
-| 5.0.x   | :x:                |
-| 4.0.x   | :white_check_mark: |
-| < 4.0   | :x:                |
+## Reporting a vulnerability
 
-## Reporting a Vulnerability
+Please do not publish an unpatched vulnerability in a public issue. Use GitHub's
+private vulnerability reporting for this repository if it is available. If it
+is not available, contact the repository owner privately through GitHub. Include
+the affected page or behavior, impact, and steps to reproduce without including
+real personal data.
 
-Use this section to tell people how to report a vulnerability.
-
-Tell them where to go, how often they can expect to get an update on a
-reported vulnerability, what to expect if the vulnerability is accepted or
-declined, etc.
+The application has no server credentials or accounts. Collection data is kept
+in the user's browser and exports may contain photos and personal details;
+share those files only with people you trust.
