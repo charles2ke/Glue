@@ -9,14 +9,7 @@ const samples = [
   { id: 'sample-usa', name: 'Desert Blooms', country: 'United States', year: '1981', price: 12, sample: 'usa' },
   { id: 'sample-switzerland', name: 'Alpine Wanderings', country: 'Switzerland', year: '1967', price: 45, sample: 'switzerland' }
 ];
-const sampleDesigns = {
-  japan: ['#d7e4dc', '#718f83', 'JAPAN · NIPPON', '☀', '80'],
-  france: ['#e7d6cf', '#b57c6b', 'RÉPUBLIQUE FRANÇAISE', '✿', '20'],
-  italy: ['#d8e6e1', '#759d9d', 'ITALIA', '≈', '70'],
-  britain: ['#e5e0cc', '#849178', 'GREAT BRITAIN', '❧', '12'],
-  usa: ['#ecdcc7', '#c18e72', 'UNITED STATES', '✾', '15'],
-  switzerland: ['#dbe2d2', '#8e9f83', 'HELVETIA', '▲', '40']
-};
+const { sampleDesigns, validStamp, validCollection, hasUniqueIds } = window.PostmarkCollection;
 const $ = id => document.getElementById(id);
 let stamps;
 let selectedStamp;
@@ -35,23 +28,12 @@ function notify(message) {
   toastTimer = setTimeout(() => $('toast').classList.remove('visible'), 3500);
 }
 
-function validStamp(item) {
-  return item && typeof item.id === 'string' && item.id.length <= 100 &&
-    typeof item.name === 'string' && item.name.trim().length > 0 && item.name.length <= 80 &&
-    typeof item.country === 'string' && item.country.trim().length > 0 && item.country.length <= 80 &&
-    typeof item.price === 'number' && Number.isFinite(item.price) && item.price >= 0 && item.price <= 1000000 &&
-    typeof item.year === 'string' && (item.year === '' || /^(18[4-9]\d|19\d\d|20\d\d|2100)$/.test(item.year)) &&
-    (item.sample
-      ? typeof item.sample === 'string' && Object.hasOwn(sampleDesigns, item.sample)
-      : typeof item.image === 'string' && item.image.length <= 2000000 && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(item.image));
-}
-
 function loadCollection() {
   try {
     const stored = localStorage.getItem(STORAGE_KEY);
     if (stored === null) return samples.map(item => ({ ...item }));
     const parsed = JSON.parse(stored);
-    if (Array.isArray(parsed) && parsed.every(validStamp)) return parsed;
+    if (validCollection(parsed)) return parsed;
   } catch (error) {
     console.error('Unable to load collection', error);
   }
@@ -240,8 +222,8 @@ $('import-file').addEventListener('change', async event => {
   try {
     if (file.size > 20 * 1024 * 1024) throw new Error('This collection file is too large.');
     const data = JSON.parse(await file.text());
-    if (data.format !== 'postmark-collection' || data.version !== 1 || !Array.isArray(data.stamps) ||
-        !data.stamps.every(validStamp) || new Set(data.stamps.map(stamp => stamp.id)).size !== data.stamps.length) {
+    if (data.format !== 'postmark-collection' || data.version !== 1 ||
+        !validCollection(data.stamps) || !hasUniqueIds(data.stamps)) {
       throw new Error('This is not a valid Postmark collection.');
     }
     if (confirm('Replace your current collection with this imported collection? This cannot be undone.')) {
