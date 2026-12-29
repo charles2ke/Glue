@@ -6,7 +6,7 @@
   "scripts": {
     "start": "python3 -m http.server 8000",
     "test": "node --test",
-    "check": "node --check app.js && node --check collection.js && node --check rare.js"
+    "check": "node --check app.js && node --check collection.js && node --check rare.js && node --check sw.js"
   },
   "license": "Apache-2.0"
 }
