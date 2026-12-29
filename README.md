@@ -2,6 +2,10 @@
 
 A small, browser-based digital stamp collection.
 
+**Postmark** is the name of the app. **Glue** is only the name of this repository
+and its web address, kept so that existing links and saved collections (which
+browsers tie to the address) keep working.
+
 Live site: <https://charles2ke.github.io/glue/>. Pushes to `main` are deployed to
 GitHub Pages by `.github/workflows/pages.yml`.
 
@@ -17,6 +21,8 @@ storage, or installation of dependencies is required.
 
 Postmark is a static site: `index.html`, `app.js`, and `collection.js` implement
 the collection, while `rare.html` and `rare.js` implement the reference gallery.
+`sw.js` and `manifest.webmanifest` make the site installable and usable offline;
+when adding a file the site needs, also add it to the list in `sw.js`.
 Collection data and photos are stored in the browser's local storage; there is
 no application server, account system, or external service.
 
@@ -28,14 +34,47 @@ a change. See [CONTRIBUTING.md](CONTRIBUTING.md) and
 
 ## Using your collection
 
-- Add a stamp with a photo from your device or camera, a country, and an estimated
-  value in US dollars. The initial collection contains removable examples.
-- Search the collection or group it by country or price. Data is saved in this
-  browser's local storage; clearing browser data or switching devices will remove
-  access to it. Storage space depends on the browser.
-- Share a collection by downloading its JSON file and sending it to someone you
-  trust. They can import it into Postmark; importing replaces their current
-  collection. The file includes photos and stamp details.
+- Add a stamp with a photo from your device or camera, a country, a quantity, and
+  an estimated value. The initial collection contains removable examples.
+- Optionally record condition and faults, Scott, SG, Michel and Yvert numbers,
+  denomination, colour, perforation, watermark, theme, set, purchase details, and
+  notes. Use **Edit** to change a stamp later.
+- Values are approximate estimates or catalogue benchmarks that you enter, not
+  offers. If you add mint, unused, or used benchmarks, the one matching the stamp's
+  state is used in totals. Each currency is totalled separately, without conversion.
+- Search across all of these details, or group by them. Grouping by set shows
+  progress such as "7 of 12". Use **Show** to see duplicates, stamps for swap, your
+  want list, or the trash. Wanted stamps need no photo and are not counted in totals.
+- Catalogue search links in the add form open a Google search containing the
+  country, year, and denomination you entered. Nothing is sent until you select one.
+- Removing a stamp moves it to the trash for 30 days, and you can undo it.
+- Download the whole collection, or only your swap, want, or duplicates list, as a
+  Postmark file (JSON) or a CSV spreadsheet. The whole collection includes purchase
+  details and notes; the other lists leave them out. CSV files have no photos.
+- Import a Postmark file by merging it into your collection or replacing it.
+  Merging lists possible duplicates and lets you choose what to do with each. A
+  **Keep mine** prevents another import from replacing that record; a separate
+  **Add to my quantity** choice can still increase its quantity. A backup of your
+  current collection downloads first unless you turn that off.
+- **Print album pages** prints the stamps currently shown, without purchase details
+  or notes.
+
+### Keeping your collection safe
+
+Data is saved in this browser's local storage; clearing browser data or switching
+devices will remove access to it. Photos are resized when added, and the page shows
+approximately how much of a typical 5 MB limit is used. The real limit depends on
+the browser. Postmark reminds you to download a backup after many changes, after
+two weeks with changes that are not backed up, or when storage is nearly full. The trash is not
+included in backups.
+
+### Using it offline
+
+After one visit, Postmark opens without a connection. Your browser may also offer
+to install it as an app.
+
+### Requesting a stamp
+
 - Use **Request physical** to prepare an email to a seller of your choice with
   your delivery details. Postmark does not sell stamps, process payments, or
   arrange shipping; confirm those details directly with the seller.
@@ -53,7 +92,7 @@ decorative, and known-copy counts and sale figures are approximate.
 
 ### Adding a stamp
 
-<img src="docs/screenshots/add-stamp.png" width="584" alt="The Add a stamp dialog with a photo chosen and the name, country, estimated value, and year filled in">
+<img src="docs/screenshots/add-stamp.png" width="584" alt="The Add a stamp dialog with a photo chosen, stamp details filled in, and catalogue search links">
 
 ### Rarest stamps
 
@@ -61,11 +100,15 @@ decorative, and known-copy counts and sale figures are approximate.
 
 ### Grouping by price
 
-![Example stamps grouped by price into Under $25 and $25 to $99.99](docs/screenshots/group-by-price.png)
+![Example stamps grouped by price into Under $25 and $25 to under $100](docs/screenshots/group-by-price.png)
 
 ### Sharing a collection
 
-<img src="docs/screenshots/share.png" width="584" alt="The Share your collection dialog, with a privacy note and a Download collection button">
+<img src="docs/screenshots/share.png" width="584" alt="The Share your collection dialog, with a privacy note, list and file type choices, and a Download button">
+
+### Importing a collection
+
+<img src="docs/screenshots/import.png" width="584" alt="The Import a collection dialog, with merge and replace choices, possible duplicates, and a backup option">
 
 ### Requesting a physical stamp
 

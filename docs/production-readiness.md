@@ -10,7 +10,7 @@ servers, accounts, or package releases do not apply to this architecture.
 | Vulnerability remediation | Partial | There are no npm packages to audit. GitHub CodeQL analysis is enabled and the latest PR analysis completed successfully. The security-alert APIs were inaccessible during this review, so repository-wide open alert status still needs an owner check. |
 | Pinning and lockfiles | N/A | There is no npm dependency graph to lock. Workflow actions use version tags and are covered by weekly Dependabot updates; immutable commit-SHA pinning is not configured. |
 | CI | Done | Pull requests and pushes to `main` run the collection tests and JavaScript syntax checks. The site has no compilation/build step. |
-| Core tests | Partial | Node's built-in test runner covers collection validation, image-data restrictions, and duplicate imported IDs. There are no browser end-to-end tests. |
+| Core tests | Partial | Node's built-in test runner covers collection validation, defaults for older data, merging, totals, CSV export, trash, backup reminders, image-data restrictions, and duplicate imported IDs. There are no automated browser end-to-end tests. |
 | Secrets | N/A for runtime | The site has no server credentials or secret-backed configuration. The changed files were scanned for secrets; historical secret-scanning status could not be verified because the alert API was inaccessible. |
 | Authentication and authorization | N/A | There are no accounts, server APIs, or shared server-side collections. Each collection belongs to its browser profile. |
 | Input validation | Done | Stamp fields and imported image data are validated; imports also reject duplicate IDs. |
