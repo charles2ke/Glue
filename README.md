@@ -53,7 +53,9 @@ a change. See [CONTRIBUTING.md](CONTRIBUTING.md) and
   details and notes; the other lists leave them out. CSV files have no photos.
 - Import a Postmark file by merging it into your collection or replacing it.
   Merging lists possible duplicates and lets you choose what to do with each. A
-  backup of your current collection downloads first unless you turn that off.
+  **Keep mine** prevents another import from replacing that record; a separate
+  **Add to my quantity** choice can still increase its quantity. A backup of your
+  current collection downloads first unless you turn that off.
 - **Print album pages** prints the stamps currently shown, without purchase details
   or notes.
 

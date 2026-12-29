@@ -160,6 +160,8 @@ function planMerge(current, incoming) {
 function applyMerge(current, plan, choices, newId) {
   const stamps = [...current];
   const modified = new Set();
+  const reserved = new Set(plan.conflicts.filter((_, position) => choices[position] === 'mine')
+    .map(({ existing }) => existing.id));
   const extra = [...plan.added];
   const report = { added: plan.added.length, skipped: 0, replaced: 0, combined: 0 };
   const idIsUsed = id => stamps.some(stamp => stamp.id === id) || extra.some(stamp => stamp.id === id);
@@ -174,7 +176,7 @@ function applyMerge(current, plan, choices, newId) {
     const quantity = stamps[index].quantity + incoming.quantity;
     if (choice === 'mine') {
       report.skipped++;
-    } else if (choice === 'imported' && !modified.has(existing.id)) {
+    } else if (choice === 'imported' && !reserved.has(existing.id) && !modified.has(existing.id)) {
       stamps[index] = { ...incoming, id: existing.id };
       modified.add(existing.id);
       report.replaced++;

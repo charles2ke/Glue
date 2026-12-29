@@ -160,6 +160,49 @@ test('merge keeps sequential changes and preserves noncolliding IDs for both', (
   assert.equal(planMerge(keptBoth.stamps, [importCopy]).conflicts[0].kind, 'identical');
 });
 
+test('keep mine reserves the original against replacement in either order', () => {
+  const original = normalizeStamp({ ...userStamp, id: 'target', scott: '12', quantity: 3 });
+  const other = normalizeStamp({ ...userStamp, id: 'other', scott: '12', quantity: 2, notes: 'Imported' });
+  for (const mineFirst of [true, false]) {
+    const incoming = mineFirst ? [original, other] : [other, original];
+    const choices = mineFirst ? ['mine', 'imported'] : ['imported', 'mine'];
+    const plan = planMerge([original], incoming);
+    assert.deepEqual(plan.conflicts.map(conflict => conflict.kind), mineFirst ? ['identical', 'possible'] : ['possible', 'identical']);
+    const result = applyMerge([original], plan, choices, () => 'generated');
+    assert.deepEqual(result.stamps.find(stamp => stamp.id === 'target'), original);
+    assert.deepEqual(result.stamps.find(stamp => stamp.id === 'other'), other);
+    assert.deepEqual(result.report, { added: 1, skipped: 1, replaced: 0, combined: 0 });
+    assert.equal(hasUniqueIds(result.stamps), true);
+  }
+});
+
+test('keep mine permits a separate quantity choice in either order', () => {
+  const original = normalizeStamp({ ...userStamp, id: 'target', scott: '12', quantity: 3 });
+  const other = normalizeStamp({ ...userStamp, id: 'other', scott: '12', quantity: 2 });
+  for (const mineFirst of [true, false]) {
+    const incoming = mineFirst ? [original, other] : [other, original];
+    const choices = mineFirst ? ['mine', 'quantity'] : ['quantity', 'mine'];
+    const result = applyMerge([original], planMerge([original], incoming), choices, () => 'generated');
+    assert.deepEqual(result.stamps, [{ ...original, quantity: 5 }]);
+    assert.deepEqual(result.report, { added: 0, skipped: 1, replaced: 0, combined: 1 });
+  }
+});
+
+test('a keep mine reservation does not block changes to another target', () => {
+  const first = normalizeStamp({ ...userStamp, id: 'first', scott: '12' });
+  const second = normalizeStamp({ ...sample, id: 'second', quantity: 2 });
+  const incoming = [
+    { ...first },
+    { ...second, id: 'second-copy', quantity: 3 }
+  ];
+  const result = applyMerge([first, second], planMerge([first, second], incoming),
+    ['mine', 'quantity'], () => 'generated');
+
+  assert.deepEqual(result.stamps.find(stamp => stamp.id === 'first'), first);
+  assert.equal(result.stamps.find(stamp => stamp.id === 'second').quantity, 5);
+  assert.deepEqual(result.report, { added: 0, skipped: 1, replaced: 0, combined: 1 });
+});
+
 test('same-ID quantity choice remains allowed before the target is modified', () => {
   const current = [normalizeStamp({ ...userStamp, id: 'target' })];
   const incoming = normalizeStamp({ ...userStamp, id: 'target', country: 'France', name: 'French issue', quantity: 2 });
