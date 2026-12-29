@@ -116,6 +116,15 @@ test('catalogue numbers and details separate or match stamps', () => {
   assert.equal(planMerge([crossCatalogue], [{ ...crossCatalogue, id: 'cross', sg: '99' }]).conflicts.length, 1);
 });
 
+test('whitespace-only catalogue numbers do not match unrelated stamps', () => {
+  const first = normalizeStamp({ ...userStamp, name: 'Cherry blossom', scott: ' ', setName: 'Flowers' });
+  const second = normalizeStamp({ ...userStamp, id: 'other', name: 'Iris', scott: '\t', setName: 'Flowers' });
+
+  assert.equal(planMerge([first], [second]).conflicts.length, 0);
+  assert.deepEqual(findDuplicates([first, second]), []);
+  assert.deepEqual(setProgress([first, second], 'Flowers'), { collected: 2, total: null });
+});
+
 test('usage differences do not suppress same-issue duplicate matches', () => {
   const mint = normalizeStamp({ ...userStamp, scott: '12', usage: 'mint' });
   const used = normalizeStamp({ ...userStamp, id: 'used', scott: '12', usage: 'used' });
@@ -149,6 +158,31 @@ test('merge keeps sequential changes and preserves noncolliding IDs for both', (
   const keptBoth = applyMerge([normalizeStamp(userStamp)], bothPlan, ['both'], () => 'generated');
   assert.ok(keptBoth.stamps.some(stamp => stamp.id === 'kept-id'));
   assert.equal(planMerge(keptBoth.stamps, [importCopy]).conflicts[0].kind, 'identical');
+});
+
+test('same-ID quantity choice remains allowed before the target is modified', () => {
+  const current = [normalizeStamp({ ...userStamp, id: 'target' })];
+  const incoming = normalizeStamp({ ...userStamp, id: 'target', country: 'France', name: 'French issue', quantity: 2 });
+  const plan = planMerge(current, [incoming]);
+  const result = applyMerge(current, plan, ['quantity'], () => 'generated');
+
+  assert.equal(result.stamps.length, 1);
+  assert.equal(result.stamps[0].country, 'Japan');
+  assert.equal(result.stamps[0].quantity, 3);
+  assert.deepEqual(result.report, { added: 0, skipped: 0, replaced: 0, combined: 1 });
+});
+
+test('quantity merge keeps the incoming record when a prior replacement changed issue identity', () => {
+  const current = [normalizeStamp({ ...userStamp, id: 'target', scott: '12' })];
+  const replacement = normalizeStamp({ ...userStamp, id: 'target', country: 'France', name: 'French issue' });
+  const originalIssue = normalizeStamp({ ...userStamp, id: 'second', scott: '12', quantity: 2 });
+  const plan = planMerge(current, [replacement, originalIssue]);
+  const result = applyMerge(current, plan, ['imported', 'quantity'], () => 'generated');
+
+  assert.equal(result.stamps.length, 2);
+  assert.equal(result.stamps.find(stamp => stamp.id === 'target').country, 'France');
+  assert.equal(result.stamps.find(stamp => stamp.id === 'second').quantity, 2);
+  assert.deepEqual(result.report, { added: 1, skipped: 0, replaced: 1, combined: 0 });
 });
 
 test('totals use quantity, condition and currency, and leave out wanted stamps', () => {

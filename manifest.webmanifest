@@ -2,7 +2,6 @@
   "name": "Postmark — digital stamp collection",
   "short_name": "Postmark",
   "description": "A little home for your stamp collection",
-  "id": "./",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

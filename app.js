@@ -190,6 +190,10 @@ function actionButton(text, label, onClick, className) {
 }
 
 function removeStamp(stamp) {
+  if (Object.hasOwn(stamp, 'deletedAt') && typeof stamp.deletedAt !== 'number') {
+    notify('This stamp has legacy deletion data and cannot be removed until that data is reviewed. Your stamp has not been changed.');
+    return;
+  }
   if (collectionLoadFailed) {
     notify('Not saved: the saved collection could not be loaded. Reload the page before making changes.');
     return;
@@ -238,7 +242,7 @@ function card(stamp, index) {
   const title = element('h3', '', stamp.name);
   const bottom = element('div', 'stamp-bottom');
   const actions = element('div', 'card-actions');
-  if (stamp.deletedAt) {
+  if (typeof stamp.deletedAt === 'number') {
     actions.append(
       actionButton('Restore', `Restore ${stamp.name}`, () => restoreStamp(stamp.id)),
       actionButton('Delete forever', `Delete ${stamp.name} forever`, () => deleteForever([stamp], `Delete “${stamp.name}” forever? This cannot be undone.`), 'delete')

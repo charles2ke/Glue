@@ -118,9 +118,9 @@ function sameIssue(a, b) {
   if (normalized(a.country) !== normalized(b.country)) return false;
   const conflicts = key => a[key] && b[key] && normalized(a[key]) !== normalized(b[key]);
   const numbers = Object.keys(catalogues);
-  if (numbers.some(key => a[key] && b[key] && normalized(a[key]) === normalized(b[key]))) return true;
-  if (numbers.some(conflicts)) return false;
-  if (numbers.some(key => a[key] && b[key])) return true;
+  const hasNumber = (stamp, key) => typeof stamp[key] === 'string' && stamp[key].trim() !== '';
+  if (numbers.some(key => hasNumber(a, key) && hasNumber(b, key) && normalized(a[key]) === normalized(b[key]))) return true;
+  if (numbers.some(key => hasNumber(a, key) && hasNumber(b, key) && conflicts(key))) return false;
   return normalized(a.name) === normalized(b.name) &&
     !['year', 'denomination', 'colour', 'perforation', 'watermark'].some(conflicts);
 }
@@ -180,7 +180,8 @@ function applyMerge(current, plan, choices, newId) {
       report.replaced++;
     } else if (choice === 'quantity' && canCombine && quantity <= MAX_QUANTITY &&
         isOwned(stamps[index]) === isOwned(incoming) &&
-        !(stamps[index].usage && incoming.usage && stamps[index].usage !== incoming.usage)) {
+        !(stamps[index].usage && incoming.usage && stamps[index].usage !== incoming.usage) &&
+        (!modified.has(existing.id) || sameIssue(stamps[index], incoming))) {
       stamps[index] = { ...stamps[index], quantity };
       modified.add(existing.id);
       report.combined++;
