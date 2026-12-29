@@ -75,6 +75,16 @@ function hasUniqueIds(items) {
   return new Set(items.map(item => item.id)).size === items.length;
 }
 
+function migrateCollection(items) {
+  if (!Array.isArray(items)) return items;
+  return items.map(item => {
+    if (!item || typeof item !== 'object') return item;
+    if (typeof item.quantity !== 'string' || !/^[1-9]\d*$/.test(item.quantity)) return item;
+    const quantity = Number(item.quantity);
+    return validCount(quantity, MAX_QUANTITY) ? { ...item, quantity } : item;
+  });
+}
+
 function normalizeStamp(item) {
   const stamp = {
     id: item.id, name: item.name, country: item.country, year: item.year, price: item.price,
@@ -86,7 +96,10 @@ function normalizeStamp(item) {
   optionalAmounts.forEach(key => { stamp[key] = item[key] ?? null; });
   if (item.sample) stamp.sample = item.sample;
   if (item.image) stamp.image = item.image;
-  return stamp;
+  const extra = Object.fromEntries(Object.keys(item).sort()
+    .filter(key => !(key === 'deletedAt' && typeof item[key] === 'number') && !Object.hasOwn(stamp, key))
+    .map(key => [key, item[key]]));
+  return { ...stamp, ...extra };
 }
 
 function splitTrash(items, now) {
@@ -105,6 +118,7 @@ function sameIssue(a, b) {
   if (normalized(a.country) !== normalized(b.country)) return false;
   const conflicts = key => a[key] && b[key] && normalized(a[key]) !== normalized(b[key]);
   const numbers = Object.keys(catalogues);
+  if (numbers.some(key => a[key] && b[key] && normalized(a[key]) === normalized(b[key]))) return true;
   if (numbers.some(conflicts)) return false;
   if (numbers.some(key => a[key] && b[key])) return true;
   return normalized(a.name) === normalized(b.name) &&
@@ -112,7 +126,7 @@ function sameIssue(a, b) {
 }
 
 function possibleDuplicate(a, b) {
-  return sameIssue(a, b) && !(a.usage && b.usage && a.usage !== b.usage);
+  return sameIssue(a, b);
 }
 
 function findDuplicates(stamps) {
@@ -145,24 +159,33 @@ function planMerge(current, incoming) {
 // choices[i] is 'both', 'mine', 'imported' or 'quantity' for plan.conflicts[i].
 function applyMerge(current, plan, choices, newId) {
   const stamps = [...current];
-  const replaced = new Set();
+  const modified = new Set();
   const extra = [...plan.added];
   const report = { added: plan.added.length, skipped: 0, replaced: 0, combined: 0 };
+  const idIsUsed = id => stamps.some(stamp => stamp.id === id) || extra.some(stamp => stamp.id === id);
+  const unusedId = () => {
+    let id;
+    do { id = newId(); } while (idIsUsed(id));
+    return id;
+  };
   plan.conflicts.forEach(({ incoming, existing, canCombine }, position) => {
     const index = stamps.findIndex(item => item.id === existing.id);
     const choice = choices[position];
     const quantity = stamps[index].quantity + incoming.quantity;
     if (choice === 'mine') {
       report.skipped++;
-    } else if (choice === 'imported' && !replaced.has(existing.id)) {
+    } else if (choice === 'imported' && !modified.has(existing.id)) {
       stamps[index] = { ...incoming, id: existing.id };
-      replaced.add(existing.id);
+      modified.add(existing.id);
       report.replaced++;
-    } else if (choice === 'quantity' && canCombine && quantity <= MAX_QUANTITY && isOwned(stamps[index]) === isOwned(incoming)) {
+    } else if (choice === 'quantity' && canCombine && quantity <= MAX_QUANTITY &&
+        isOwned(stamps[index]) === isOwned(incoming) &&
+        !(stamps[index].usage && incoming.usage && stamps[index].usage !== incoming.usage)) {
       stamps[index] = { ...stamps[index], quantity };
+      modified.add(existing.id);
       report.combined++;
     } else {
-      extra.push({ ...incoming, id: newId() });
+      extra.push({ ...incoming, id: idIsUsed(incoming.id) ? unusedId() : incoming.id });
       report.added++;
     }
   });
@@ -210,7 +233,12 @@ function searchText(stamp) {
 }
 
 function withoutPrivateDetails(stamp) {
-  return { ...stamp, purchasePrice: null, purchaseDate: '', seller: '', notes: '' };
+  const keys = new Set([
+    'id', 'name', 'country', 'year', 'price', 'sample', 'image', 'currency', 'quantity', 'status', 'usage',
+    'faults', 'setTotal', 'purchaseDate', ...Object.keys(textLimits), ...optionalAmounts
+  ]);
+  const shared = Object.fromEntries(Object.entries(stamp).filter(([key]) => keys.has(key)));
+  return { ...shared, purchasePrice: null, purchaseDate: '', seller: '', notes: '' };
 }
 
 function csvCell(value) {
@@ -253,7 +281,7 @@ function backupDue(meta, storageRatio, now) {
 }
 
 const collection = {
-  sampleDesigns, validStamp, validCollection, hasUniqueIds, usages, statuses, faultLabels, catalogues, textLimits, optionalAmounts,
+  sampleDesigns, validStamp, validCollection, hasUniqueIds, migrateCollection, usages, statuses, faultLabels, catalogues, textLimits, optionalAmounts,
   DAY, STORAGE_LIMIT, STORAGE_WARNING, normalizeStamp, splitTrash, isOwned, sameIssue, findDuplicates, planMerge, applyMerge,
   currentValue, totals, setProgress, searchText, withoutPrivateDetails, toCsv, lookupLinks, backupDue
 };

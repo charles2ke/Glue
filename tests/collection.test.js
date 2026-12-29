@@ -111,6 +111,44 @@ test('catalogue numbers and details separate or match stamps', () => {
   assert.equal(plan({ scott: '', year: '1999' }).length, 0);
   assert.equal(plan({ status: 'wanted' })[0].canCombine, false);
   assert.equal(plan({ quantity: 9999 })[0].canCombine, false);
+
+  const crossCatalogue = normalizeStamp({ ...userStamp, scott: '12', sg: '45' });
+  assert.equal(planMerge([crossCatalogue], [{ ...crossCatalogue, id: 'cross', sg: '99' }]).conflicts.length, 1);
+});
+
+test('usage differences do not suppress same-issue duplicate matches', () => {
+  const mint = normalizeStamp({ ...userStamp, scott: '12', usage: 'mint' });
+  const used = normalizeStamp({ ...userStamp, id: 'used', scott: '12', usage: 'used' });
+  const conflict = planMerge([mint], [used]).conflicts[0];
+
+  assert.ok(conflict);
+  assert.equal(conflict.canCombine, false);
+  assert.deepEqual(findDuplicates([mint, used]).map(stamp => stamp.id), [mint.id, used.id]);
+});
+
+test('merge keeps sequential changes and preserves noncolliding IDs for both', () => {
+  const current = [normalizeStamp({ ...userStamp, id: 'target', scott: '12' })];
+  const first = normalizeStamp({ ...userStamp, id: 'first', scott: '12', usage: 'mint' });
+  const second = normalizeStamp({ ...userStamp, id: 'second', scott: '12', usage: 'used' });
+  const plan = planMerge(current, [first, second]);
+  const merge = choices => applyMerge(current, plan, choices, () => 'generated');
+
+  const quantityThenOverwrite = merge(['quantity', 'imported']);
+  assert.equal(quantityThenOverwrite.stamps.find(stamp => stamp.id === 'target').quantity, 2);
+  assert.equal(quantityThenOverwrite.stamps.find(stamp => stamp.id === 'second').usage, 'used');
+  assert.deepEqual(quantityThenOverwrite.report, { added: 1, skipped: 0, replaced: 0, combined: 1 });
+
+  const overwriteThenIncompatibleQuantity = merge(['imported', 'quantity']);
+  assert.equal(overwriteThenIncompatibleQuantity.stamps.find(stamp => stamp.id === 'target').usage, 'mint');
+  assert.equal(overwriteThenIncompatibleQuantity.stamps.find(stamp => stamp.id === 'target').quantity, 1);
+  assert.equal(overwriteThenIncompatibleQuantity.stamps.find(stamp => stamp.id === 'second').usage, 'used');
+  assert.deepEqual(overwriteThenIncompatibleQuantity.report, { added: 1, skipped: 0, replaced: 1, combined: 0 });
+
+  const importCopy = normalizeStamp({ ...userStamp, id: 'kept-id' });
+  const bothPlan = planMerge([normalizeStamp(userStamp)], [importCopy]);
+  const keptBoth = applyMerge([normalizeStamp(userStamp)], bothPlan, ['both'], () => 'generated');
+  assert.ok(keptBoth.stamps.some(stamp => stamp.id === 'kept-id'));
+  assert.equal(planMerge(keptBoth.stamps, [importCopy]).conflicts[0].kind, 'identical');
 });
 
 test('totals use quantity, condition and currency, and leave out wanted stamps', () => {
@@ -180,6 +218,58 @@ test('offline cache lists files that exist', () => {
   }
 });
 
+test('rare stamps entry point registers the service worker', () => {
+  const root = path.join(__dirname, '..');
+  const html = fs.readFileSync(path.join(root, 'rare.html'), 'utf8');
+  assert.match(html, /<script src="rare\.js" defer><\/script>/);
+  const source = fs.readFileSync(path.join(root, 'rare.js'), 'utf8');
+  assert.match(source, /navigator\.serviceWorker\.register\('sw\.js'\)/);
+});
+
+test('service worker falls back to cache on HTTP errors and returns uncached errors', async () => {
+  const root = path.join(__dirname, '..');
+  const source = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
+  const listeners = {};
+  const cached = { type: 'cached' };
+  let cachedResponse = cached;
+  const cache = {
+    addAll: async () => {},
+    match: async () => cachedResponse,
+    put: async () => {}
+  };
+  const context = vm.createContext({
+    URL,
+    console,
+    setTimeout: () => 1,
+    caches: {
+      open: async () => cache,
+      keys: async () => []
+    },
+    fetch: async () => ({ ok: false, status: 503 }),
+    self: {
+      registration: { scope: 'https://example.test/' },
+      addEventListener(type, listener) { listeners[type] = listener; },
+      skipWaiting() {},
+      clients: { claim: async () => {} }
+    }
+  });
+  vm.runInContext(source, context, { filename: 'sw.js' });
+  let response;
+  listeners.fetch({
+    request: { method: 'GET', url: 'https://example.test/index.html' },
+    waitUntil() {},
+    respondWith(promise) { response = promise; }
+  });
+  assert.strictEqual(await response, cached);
+  cachedResponse = undefined;
+  listeners.fetch({
+    request: { method: 'GET', url: 'https://example.test/index.html' },
+    waitUntil() {},
+    respondWith(promise) { response = promise; }
+  });
+  assert.equal((await response).status, 503);
+});
+
 test('classic scripts initialize and render the collection together', () => {
   const elements = new Map();
   function makeElement() {
@@ -215,4 +305,131 @@ test('classic scripts initialize and render the collection together', () => {
   search.value = 'Japan';
   search.listeners.input();
   assert.equal(document.getElementById('results-label').textContent, '1 STAMP FOUND');
+});
+
+function appHarness(records, { meta } = {}) {
+  const collectionKey = 'postmark-collection-v1';
+  const storage = new Map([[collectionKey, JSON.stringify(records)]]);
+  if (meta) storage.set('postmark-meta-v1', JSON.stringify(meta));
+  const writes = [];
+  const elements = new Map();
+  const document = { activeElement: null };
+  class Element {
+    constructor(tag = 'div') {
+      this.tag = tag;
+      this.children = [];
+      this.listeners = {};
+      this.attributes = {};
+      this.classList = { add() {}, remove() {} };
+      this.files = [];
+      this._value = '';
+    }
+    set value(value) { this._value = String(value); }
+    get value() { return this._value; }
+    set textContent(value) { this.text = String(value); this.children = []; }
+    get textContent() { return this.text || ''; }
+    append(...children) { this.children.push(...children); }
+    replaceChildren(...children) { this.children = children; }
+    setAttribute(name, value) { this.attributes[name] = value; }
+    addEventListener(type, listener) { this.listeners[type] = listener; }
+    removeEventListener(type) { delete this.listeners[type]; }
+    querySelectorAll() { return []; }
+    querySelector(selector) { return selector === 'button' ? this.children.find(child => child.tag === 'button') : null; }
+    contains(child) { return this === child || this.children.some(item => item.contains(child)); }
+    focus() { document.activeElement = this; }
+    click() { return this.listeners.click?.({ target: this }); }
+    reset() {}
+    showModal() { this.open = true; }
+    close() { this.open = false; }
+  }
+  document.getElementById = id => {
+    if (!elements.has(id)) elements.set(id, new Element());
+    return elements.get(id);
+  };
+  document.createElement = tag => new Element(tag);
+  document.querySelectorAll = () => [];
+  const localStorage = {
+    get length() { return storage.size; },
+    key(index) { return [...storage.keys()][index]; },
+    getItem(key) { return storage.get(key) ?? null; },
+    setItem(key, value) {
+      writes.push({ key, value });
+      storage.set(key, value);
+    }
+  };
+  let uuid = 0;
+  const context = vm.createContext({
+    window: {}, document, localStorage,
+    crypto: { randomUUID: () => `generated-${++uuid}` },
+    console: { error() {} },
+    setTimeout: () => 1, clearTimeout() {},
+    confirm: () => true, Blob,
+    URL: { createObjectURL: () => 'blob:test', revokeObjectURL() {} }
+  });
+  for (const script of ['collection.js', 'app.js']) {
+    vm.runInContext(fs.readFileSync(path.join(__dirname, '..', script), 'utf8'), context, { filename: script });
+  }
+  function button(label) {
+    const visit = node => {
+      if (!(node instanceof Element)) return;
+      if (node.attributes['aria-label'] === label) return node;
+      for (const child of node.children) {
+        const found = visit(child);
+        if (found) return found;
+      }
+    };
+    const found = visit(document.getElementById('stamp-list'));
+    assert.ok(found, `Missing button ${label}`);
+    return found;
+  }
+  return {
+    document, writes, button,
+    get: id => document.getElementById(id),
+    saved: () => JSON.parse(storage.get(collectionKey))
+  };
+}
+
+test('app regression: duplicate trash IDs restore the chosen card and Undo', () => {
+  const records = [
+    { ...userStamp, name: 'New copy' },
+    { ...userStamp, name: 'Old copy', deletedAt: Date.now() - DAY }
+  ];
+  const app = appHarness(records);
+  app.button('Remove New copy').click();
+  const deleted = app.saved().filter(item => item.deletedAt);
+  assert.equal(deleted.length, 2);
+  assert.notEqual(deleted[0].id, deleted[1].id);
+  app.get('view').value = 'trash';
+  app.get('view').listeners.change();
+  app.button('Restore Old copy').click();
+  assert.deepEqual(app.saved().filter(item => !item.deletedAt).map(item => item.name), ['Old copy']);
+  assert.deepEqual(app.saved().filter(item => item.deletedAt).map(item => item.name), ['New copy']);
+
+  const undoApp = appHarness(records);
+  undoApp.button('Remove New copy').click();
+  undoApp.get('toast').querySelector('button').click();
+  assert.deepEqual(undoApp.saved().filter(item => !item.deletedAt).map(item => item.name), ['New copy']);
+  assert.deepEqual(undoApp.saved().filter(item => item.deletedAt).map(item => item.name), ['Old copy']);
+});
+
+test('app regression: both backup reminder actions return keyboard focus', () => {
+  for (const id of ['backup-button', 'backup-later']) {
+    const app = appHarness([userStamp], { meta: { changes: 10, dirtySince: 0, lastBackup: 0, snoozeUntil: 0 } });
+    assert.equal(app.get('backup-reminder').hidden, false);
+    app.get(id).focus();
+    app.get(id).click();
+    assert.equal(app.get('backup-reminder').hidden, true);
+    assert.strictEqual(app.document.activeElement, app.get('results-label'));
+  }
+});
+
+test('app regression: editing an empty ID updates the existing record', async () => {
+  const app = appHarness([{ ...userStamp, id: '' }]);
+  app.button('Edit Cherry blossom').click();
+  app.get('name').value = 'Edited blossom';
+  await app.get('stamp-form').listeners.submit({ preventDefault() {} });
+  assert.equal(app.get('stamp-error').textContent, '');
+  assert.equal(app.saved().length, 1);
+  assert.equal(app.saved()[0].id, '');
+  assert.equal(app.saved()[0].name, 'Edited blossom');
 });

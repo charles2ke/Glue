@@ -11,7 +11,7 @@ const samples = [
   { id: 'sample-switzerland', name: 'Alpine Wanderings', country: 'Switzerland', year: '1967', price: 45, sample: 'switzerland' }
 ];
 const {
-  sampleDesigns, validStamp, validCollection, hasUniqueIds, usages, faultLabels, catalogues, textLimits, optionalAmounts,
+  sampleDesigns, validStamp, validCollection, hasUniqueIds, migrateCollection, usages, faultLabels, catalogues, textLimits, optionalAmounts,
   DAY, STORAGE_LIMIT, STORAGE_WARNING, normalizeStamp, splitTrash, isOwned, findDuplicates, planMerge, applyMerge,
   currentValue, totals, setProgress, searchText, withoutPrivateDetails, toCsv, lookupLinks, backupDue
 } = window.PostmarkCollection;
@@ -23,6 +23,7 @@ let selectedStamp;
 let editingStamp;
 let pendingImport;
 let toastTimer;
+let collectionLoadFailed = false;
 
 function sampleImage(key) {
   const [background, ink, title, symbol, value] = sampleDesigns[key];
@@ -58,7 +59,12 @@ function loadCollection() {
   try {
     const stored = localStorage.getItem(STORAGE_KEY);
     if (stored === null) return samples.map(normalizeStamp);
-    const parsed = JSON.parse(stored);
+    const raw = JSON.parse(stored);
+    const parsed = migrateCollection(raw);
+    if (Array.isArray(raw) && raw.some((item, index) =>
+      item !== parsed[index] && typeof item.deletedAt === 'number')) {
+      throw new Error('Ambiguous legacy deletion field');
+    }
     if (validCollection(parsed)) {
       const loaded = splitTrash(parsed, Date.now());
       trash = loaded.trash;
@@ -67,7 +73,8 @@ function loadCollection() {
   } catch (error) {
     console.error('Unable to load collection', error);
   }
-  notify('Could not load the saved collection. Your saved data has not been changed.');
+  collectionLoadFailed = true;
+  notify('Could not load the saved collection. Your saved data has not been changed. Reload the page before making changes.');
   return [];
 }
 
@@ -94,6 +101,10 @@ function saveMeta(changes) {
 }
 
 function saveCollection(next, nextTrash = trash, onError = notify) {
+  if (collectionLoadFailed) {
+    onError('Not saved: the saved collection could not be loaded. Reload the page before making changes.');
+    return false;
+  }
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify([...next, ...nextTrash]));
   } catch (error) {
@@ -179,15 +190,21 @@ function actionButton(text, label, onClick, className) {
 }
 
 function removeStamp(stamp) {
+  if (collectionLoadFailed) {
+    notify('Not saved: the saved collection could not be loaded. Reload the page before making changes.');
+    return;
+  }
   const index = stamps.indexOf(stamp);
   const remaining = stamps.filter(item => item !== stamp);
-  if (!saveCollection(remaining, [{ ...stamp, deletedAt: Date.now() }, ...trash], () => {})) {
+  const trashed = { ...stamp, deletedAt: Date.now() };
+  while (trash.some(item => item.id === trashed.id)) trashed.id = crypto.randomUUID();
+  if (!saveCollection(remaining, [trashed, ...trash], () => {})) {
     // The trash needs a little space of its own, so a completely full browser needs a way out.
     if (confirm(`There is no storage space left to keep “${stamp.name}” in the trash. Delete it forever instead? This cannot be undone.`) &&
         saveCollection(remaining)) notify('Deleted permanently.');
     return;
   }
-  notify(`“${stamp.name}” moved to the trash.`, { label: 'Undo', run: () => restoreStamp(stamp.id, index) });
+  notify(`“${stamp.name}” moved to the trash.`, { label: 'Undo', run: () => restoreStamp(trashed.id, index) });
   $('toast').querySelector('button').focus();
 }
 
@@ -419,10 +436,13 @@ $('stamp-form').addEventListener('invalid', event => {
 $('print-button').addEventListener('click', () => window.print());
 $('empty-trash').addEventListener('click', () => deleteForever(trash, 'Delete everything in the trash forever? This cannot be undone.'));
 $('backup-button').addEventListener('click', () => {
-  downloadBackup();
-  notify('Backup download started. Check that the file was saved.');
+  if (downloadBackup()) notify('Backup download started. Check that the file was saved.');
+  focusList();
 });
-$('backup-later').addEventListener('click', () => saveMeta({ snoozeUntil: Date.now() + 7 * DAY }));
+$('backup-later').addEventListener('click', () => {
+  saveMeta({ snoozeUntil: Date.now() + 7 * DAY });
+  focusList();
+});
 
 $('stamp-form').addEventListener('submit', async event => {
   event.preventDefault();
@@ -435,7 +455,7 @@ $('stamp-form').addEventListener('submit', async event => {
   $('stamp-error').textContent = '';
   try {
     const file = $('photo').files[0];
-    const stamp = normalizeStamp({ ...editingStamp, id: editingStamp?.id || crypto.randomUUID(), ...readForm() });
+    const stamp = normalizeStamp({ ...editingStamp, id: editingStamp?.id ?? crypto.randomUUID(), ...readForm() });
     if (file) {
       stamp.image = await readImage(file);
       delete stamp.sample;
@@ -473,11 +493,20 @@ function recordBackup() {
 }
 
 function downloadBackup() {
+  if (collectionLoadFailed) {
+    notify('Backup unavailable: the saved collection could not be loaded.');
+    return false;
+  }
   download(`postmark-backup-${new Date().toISOString().slice(0, 10)}.json`, collectionFile(stamps), 'application/json');
   recordBackup();
+  return true;
 }
 
 $('export-button').addEventListener('click', () => {
+  if (collectionLoadFailed) {
+    $('share-error').textContent = 'Export unavailable: the saved collection could not be loaded.';
+    return;
+  }
   const scope = $('export-scope').value;
   const format = $('export-format').value;
   const items = scope === 'all' ? stamps : stampsInView(scope).map(withoutPrivateDetails);
@@ -549,7 +578,7 @@ $('conflict-all').addEventListener('change', () => {
 $('import-form').addEventListener('submit', event => {
   event.preventDefault();
   const { imported, plan } = pendingImport;
-  if ($('import-backup').checked) downloadBackup();
+  if ($('import-backup').checked && !downloadBackup()) return;
   const showError = message => { $('import-error').textContent = message; };
   if (importMode() === 'replace') {
     if (!saveCollection(imported, trash, showError)) return;
@@ -570,11 +599,13 @@ $('import-file').addEventListener('change', async event => {
   try {
     if (file.size > 20 * 1024 * 1024) throw new Error('This collection file is too large.');
     const data = JSON.parse(await file.text());
+    const imported = migrateCollection(data?.stamps);
     if (data?.format !== 'postmark-collection' || data.version !== 1 ||
-        !validCollection(data.stamps) || !hasUniqueIds(data.stamps)) {
+        !validCollection(imported) || !hasUniqueIds(imported) ||
+        imported.some(stamp => typeof stamp.deletedAt === 'number')) {
       throw new Error('This is not a valid Postmark collection.');
     }
-    openImportDialog(data.stamps);
+    openImportDialog(imported);
   } catch (error) {
     notify(error instanceof SyntaxError ? 'This is not a valid collection file.' : error.message);
   } finally {

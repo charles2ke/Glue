@@ -40,6 +40,6 @@ self.addEventListener('fetch', event => {
     const cached = await (await caches.open(CACHE)).match(url.href);
     if (!cached) return network;
     const timeout = new Promise(resolve => setTimeout(resolve, NETWORK_WAIT, cached));
-    return Promise.race([network.catch(() => cached), timeout]);
+    return Promise.race([network.then(response => response.ok ? response : cached, () => cached), timeout]);
   })());
 });

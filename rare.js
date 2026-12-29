@@ -1,5 +1,9 @@
 'use strict';
 
+if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').catch(error => console.error('Offline use is unavailable', error));
+}
+
 // Reference list of famously rare stamps. Counts and sale figures are approximate
 // and drawn from widely reported public sources; some references differ.
 const rareStamps = [
