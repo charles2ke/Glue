@@ -1,5 +1,7 @@
 # Postmark
 
+[![Sponsor](https://img.shields.io/badge/Sponsor-charles2ke-ea4aaa?logo=githubsponsors)](https://github.com/sponsors/charles2ke)
+
 A small, browser-based digital stamp collection.
 
 Live site: <https://charles2ke.github.io/glue/>. Pushes to `main` are deployed to
